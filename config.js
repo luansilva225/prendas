@@ -20,7 +20,7 @@ window.PRENDAS_CONFIG = {
     "Margarida": "img/avatars/margarida.webp",
     "Pedro": "img/avatars/pedro.webp",
     "Sandro": "img/avatars/sandro.webp",
-    // "Elsa": "img/avatars/elsa.webp",
+    "Elsa": "img/avatars/elsa.webp",
   },
 
   // Ilustração de capa da família (aparece por baixo do título). Deixa "" para esconder.
