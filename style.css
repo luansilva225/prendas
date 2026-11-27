@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   --bg: #fbf6ef;
   --surface: #ffffff;
   --ink: #2b211c;
@@ -169,6 +170,9 @@ code { background: rgba(0,0,0,.06); padding: 1px 5px; border-radius: 5px; font-s
   width: 30px; height: 30px; border-radius: 8px; font-size: .95rem;
 }
 .icon-btn:hover { background: rgba(0,0,0,.06); }
+.gift-actions.confirming { opacity: 1; align-items: center; gap: 4px; font-size: .85rem; font-weight: 700; color: var(--red); }
+.gift-actions.confirming .icon-btn { width: auto; padding: 0 8px; font: 700 .85rem "Nunito", sans-serif; color: var(--ink); }
+.gift-actions.confirming .yes { background: var(--red); color: #fff; }
 
 .empty {
   grid-column: 1 / -1; text-align: center; padding: 50px 16px;

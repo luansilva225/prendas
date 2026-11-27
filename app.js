@@ -207,15 +207,32 @@
     if (add) openForm({}, add.dataset.add);
     if (edit) openForm(state.items.find((x) => String(x.id) === edit.dataset.edit));
     if (del) {
-      const item = state.items.find((x) => String(x.id) === del.dataset.del);
-      if (!item || !confirm(`Apagar “${item.presente}”?`)) return;
-      del.disabled = true;
+      // confirmação dentro da própria página (sem janelas do browser)
+      const box = del.closest(".gift-actions");
+      box.dataset.prev = box.innerHTML;
+      box.classList.add("confirming");
+      box.innerHTML = `<span>Apagar?</span>
+        <button class="icon-btn yes" data-yes="${esc(del.dataset.del)}">Sim</button>
+        <button class="icon-btn" data-no>Não</button>`;
+      return;
+    }
+    const no = e.target.closest("[data-no]");
+    if (no) {
+      const box = no.closest(".gift-actions");
+      box.classList.remove("confirming");
+      box.innerHTML = box.dataset.prev;
+      return;
+    }
+    const yes = e.target.closest("[data-yes]");
+    if (yes) {
+      yes.disabled = true;
+      yes.textContent = "…";
       try {
-        state.items = await api.send({ action: "delete", id: item.id });
+        state.items = await api.send({ action: "delete", id: yes.dataset.yes });
         render();
         toast("Sugestão apagada");
       } catch (err) {
-        del.disabled = false;
+        render();
         toast("Erro: " + err.message);
       }
     }
