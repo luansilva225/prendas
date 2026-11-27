@@ -57,18 +57,22 @@
         <input name="preco" maxlength="30" placeholder="Ex.: 20 €">
       </label>
 
-      <label>Links (opcional — um por linha)
-        <textarea name="link" rows="3" maxlength="3000" placeholder="https://loja.pt/produto&#10;Opção 2: https://outra-loja.pt/…"></textarea>
-        <small class="hint">Podes pôr várias opções, cada uma na sua linha. Texto antes do link serve de nome.</small>
-      </label>
-
-      <label>Imagem (opcional)
-        <input name="imagem" type="url" maxlength="1000" placeholder="Deixa vazio para usar a foto do link">
-      </label>
+      <div class="field">
+        <span class="field-label">Links (opcional)</span>
+        <div id="linksList" class="links-list"></div>
+        <button type="button" class="btn-add-link" id="addLinkBtn">＋ Adicionar link</button>
+        <small class="hint">Podes pôr várias opções, por exemplo vários livros ou lojas diferentes.</small>
+      </div>
 
       <label>Notas (tamanho, cor, loja…)
         <textarea name="notas" rows="2" maxlength="500" placeholder="Ex.: tamanho M, de preferência azul"></textarea>
       </label>
+
+      <div class="field">
+        <span class="field-label">Ícone</span>
+        <input type="hidden" name="imagem">
+        <div id="emojiPicker" class="emoji-picker" role="group" aria-label="Escolher ícone"></div>
+      </div>
 
       <p id="formError" class="form-error" hidden></p>
 
@@ -77,6 +81,16 @@
         <button type="submit" class="btn btn-primary" id="saveBtn">Guardar</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="view" class="view">
+    <div class="view-wrap">
+      <div id="viewBody"></div>
+      <div class="actions">
+        <button type="button" class="btn btn-ghost" id="viewClose">Fechar</button>
+        <button type="button" class="btn btn-primary" id="viewEdit">✏️ Editar</button>
+      </div>
+    </div>
   </dialog>
 
   <div id="toast" class="toast" role="status" hidden></div>

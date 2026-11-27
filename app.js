@@ -3,7 +3,6 @@
   const DEMO = !(cfg.SUPABASE_URL && cfg.SUPABASE_KEY);
   const LS_KEY = "prendas-demo-v2";
   const COLORS = ["#b3261e", "#1f5f45", "#c27c0e", "#3b5ba5", "#8e3b8f", "#0f7c80", "#a6492b", "#5a7d1a"];
-  const ICONS = ["🎁", "🎀", "🧸", "📚", "🧣", "🎧", "🍫", "🕯️", "☕", "🧩"];
 
   const $ = (s) => document.querySelector(s);
   const state = { items: [], filter: "", person: null, editingId: null };
@@ -24,20 +23,21 @@
     const text = await r.text();
     return text ? JSON.parse(text) : null;
   }
-  let hasImgCol = true; // fica false se a coluna "imagem" ainda não existir no Supabase
+  // A coluna "imagem" guarda o emoji escolhido à mão (vazia = automático).
+  let hasEmojiCol = true;
   const pick = (it) => {
     const o = {
       pessoa: it.pessoa || "", presente: it.presente || "", link: it.link || "",
       preco: it.preco || "", notas: it.notas || "",
     };
-    if (hasImgCol && it.imagem !== undefined) o.imagem = it.imagem || "";
+    if (hasEmojiCol) o.imagem = it.imagem || "";
     return o;
   };
   async function write(query, method, item) {
     try {
       return await rest(query, { method, body: JSON.stringify(pick(item)) });
     } catch (err) {
-      if (hasImgCol && /imagem/i.test(err.message)) { hasImgCol = false; return write(query, method, item); }
+      if (hasEmojiCol && /imagem/i.test(err.message)) { hasEmojiCol = false; return write(query, method, item); }
       throw err;
     }
   }
@@ -82,12 +82,9 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const hash = (s) => [...norm(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
   const colorFor = (name) => COLORS[hash(name) % COLORS.length];
-  const iconFor = (s) => ICONS[hash(s) % ICONS.length];
   const initials = (name) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   const safeUrl = (u) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ""; } catch { return ""; } };
   const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return "link"; } };
-  // imagens: URLs http(s) ou ficheiros do próprio site (img/...)
-  const safeImg = (u) => (/^img\/[\w\/.-]+$/.test(u || "") ? u : safeUrl(u));
 
   /* ---------------- Vários links por sugestão ---------------- */
   // Guardados no campo "link", um por linha: "texto opcional | https://…"
@@ -125,38 +122,76 @@
       : `<span class="avatar" style="${extraStyle}">${esc(initials(name))}</span>`;
   }
 
-  /* ---------------- Imagens das prendas ---------------- */
-  // Só a foto do produto do (primeiro) link. Sem link, mostra um ícone em vez de uma imagem qualquer.
-  const NO_IMG = "-";
-  const BAD_IMG = /logo|placeholder|default|\/SEO\/|Library-Sites|favicon|sprite|banner/i;
-  async function findImage(g) {
-    for (const { url } of parseLinks(g.link).slice(0, 2)) {
-      try {
-        const r = await fetch("https://api.microlink.io/?url=" + encodeURIComponent(url));
-        const j = await r.json();
-        const img = j?.data?.image?.url;
-        if (img && safeUrl(img) && !BAD_IMG.test(img)) return img;
-      } catch {}
+  /* ---------------- Emoji de cada prenda ---------------- */
+  // A ordem conta: regras mais específicas primeiro (ex.: "livros de carros" é 📚, não 🚗).
+  const EMOJI_RULES = [
+    [/\b(livros?|romance|banda desenhada|bd|manga|ebook|kindle)\b/, "📚"],
+    [/\b(gta|jogos?|videojogo|playstation|ps[45]|xbox|nintendo|switch|comando)\b/, "🎮"],
+    [/\b(bilhetes?|concertos?|festival|alive|teatro|espetaculo|ingresso)\b/, "🎟️"],
+    [/\b(cartao|cartoes|vale|gift ?card|voucher)\b/, "💳"],
+    [/\b(trolley|mala de (viagem|cabine)|malas de (viagem|cabine)|bagagem)\b/, "🧳"],
+    [/\b(tenis|sapatilhas?|sneakers?)\b/, "👟"],
+    [/\b(botas?|botins?)\b/, "👢"],
+    [/\b(sapatos?|calcado|mocassins?)\b/, "👞"],
+    [/\b(sandalias?|chinelos?)\b/, "🩴"],
+    [/\b(fones|auscultadores|auriculares|headphones|earbuds|airpods)\b/, "🎧"],
+    [/\b(slips?|cuecas|boxers?)\b/, "🩲"],
+    [/\b(meias|peugas)\b/, "🧦"],
+    [/\b(jeans|calcas|calcoes|leggings)\b/, "👖"],
+    [/\b(vestidos?|saias?)\b/, "👗"],
+    [/\b(casacos?|blusao|sobretudo|parka|kispo|sobrecamisa|blazer)\b/, "🧥"],
+    [/\b(camisolas?|sweat|sweatshirt|hoodie|camisas?|polos?|t-?shirts?|blusas?|top)\b/, "👕"],
+    [/\b(pijamas?|roupao)\b/, "🛌"],
+    [/\b(cachecol|lenco|echarpe)\b/, "🧣"],
+    [/\b(luvas)\b/, "🧤"],
+    [/\b(gorro|chapeu|bone)\b/, "🧢"],
+    [/\b(oculos)\b/, "🕶️"],
+    [/\b(relogios?|smartwatch)\b/, "⌚"],
+    [/\b(brincos|colar|bijuteria|joias?|pulseira|anel|aneis)\b/, "💍"],
+    [/\b(mochila)\b/, "🎒"],
+    [/\b(carteira|porta-?moedas)\b/, "👛"],
+    [/\b(mala|malas|bolsa|tote)\b/, "👜"],
+    [/\b(perfume|eau de|edp|edt|fragrancia|colonia)\b/, "🌸"],
+    [/\b(maquilhagem|batom|rimel|base|paleta)\b/, "💄"],
+    [/\b(creme|cremes|skincare|serum|gel de banho|champo)\b/, "🧴"],
+    [/\b(lancheira|marmita|tupperware)\b/, "🍱"],
+    [/\b(fornos?|mini ?forno)\b/, "🍕"],
+    [/\b(air ?fryer|fritadeira)\b/, "🍟"],
+    [/\b(micro-?ondas)\b/, "🍿"],
+    [/\b(panelas?|tachos?|frigideiras?|robot de cozinha|bimby|torradeira)\b/, "🍳"],
+    [/\b(cafe|cafeteira|nespresso|dolce gusto|chavena|caneca)\b/, "☕"],
+    [/\b(aquecedor|termoventilador|radiador|lareira)\b/, "🔥"],
+    [/\b(ventoinha|ar condicionado)\b/, "🌬️"],
+    [/\b(aspirador|limpeza)\b/, "🧹"],
+    [/\b(manta|cobertor|edredao|almofada|lencois)\b/, "🛋️"],
+    [/\b(velas?|aromatizador)\b/, "🕯️"],
+    [/\b(plantas?|vaso|flores)\b/, "🪴"],
+    [/\b(telemovel|iphone|smartphone|telefone|capa de telemovel)\b/, "📱"],
+    [/\b(portatil|computador|pc|tablet|ipad)\b/, "💻"],
+    [/\b(rato|teclado)\b/, "🖱️"],
+    [/\b(camara|camera|maquina fotografica)\b/, "📷"],
+    [/\b(colunas?|coluna bluetooth|altifalante|vinil|discos?|musica|guitarra)\b/, "🎵"],
+    [/\b(bicicleta|trotinete)\b/, "🚲"],
+    [/\b(bola|futebol|camisola do|ginasio|halteres|yoga|desporto|corrida)\b/, "⚽"],
+    [/\b(lego|brinquedos?|bonecas?|peluche|carrinhos?)\b/, "🧸"],
+    [/\b(puzzle|jogo de tabuleiro)\b/, "🧩"],
+    [/\b(chocolates?|bombons?|doces)\b/, "🍫"],
+    [/\b(vinho|champanhe|espumante|whisky|gin)\b/, "🍷"],
+    [/\b(viagem|hotel|spa|massagem|experiencia|jantar)\b/, "✈️"],
+    [/\b(carros?|automovel)\b/, "🚗"],
+    [/\b(casa|apartamento|imovel)\b/, "🏠"],
+  ];
+  const HOST_EMOJI = [[/wook\.|bertrand\.|almedina/, "📚"], [/worten\./, "🔌"]];
+  const isEmoji = (s) => !!s && s.length <= 8 && /\p{Extended_Pictographic}/u.test(s) && !/[\/.]/.test(s);
+  function autoEmoji(g) {
+    for (const text of [g.presente, g.notas]) {
+      const t = norm(text);
+      for (const [re, e] of EMOJI_RULES) if (re.test(t)) return e;
     }
-    return NO_IMG;
+    for (const { url } of parseLinks(g.link)) for (const [re, e] of HOST_EMOJI) if (re.test(url)) return e;
+    return "🎁";
   }
-  let filling = false;
-  async function fillMissingImages() {
-    if (filling || !hasImgCol) return;
-    filling = true;
-    try {
-      const todo = state.items.filter((g) => !g.imagem).slice(0, 15);
-      for (const g of todo) {
-        const imagem = await findImage(g);
-        g.imagem = imagem;
-        if (!DEMO) {
-          try { await rest("?id=eq." + encodeURIComponent(g.id), { method: "PATCH", body: JSON.stringify({ imagem }) }); }
-          catch (err) { if (/imagem/i.test(err.message)) { hasImgCol = false; break; } }
-        } else demoSave(state.items);
-        render();
-      }
-    } finally { filling = false; }
-  }
+  const emojiFor = (g) => (isEmoji(g.imagem) ? g.imagem : autoEmoji(g));
 
   function groupByPerson(items) {
     const map = new Map();
@@ -222,25 +257,17 @@
         <ul class="gifts">
           ${p.gifts.length ? "" : `<li class="gift gift-empty">Ainda sem sugestões. <button class="link-btn" data-add="${esc(p.name)}">Adicionar a primeira</button></li>`}
           ${p.gifts.map((g) => {
-            const links = parseLinks(g.link);
-            const url = links[0]?.url || "";
-            const img = g.imagem && g.imagem !== NO_IMG ? safeImg(g.imagem) : "";
+            const n = parseLinks(g.link).length;
             return `
-            <li class="gift">
-              ${img
-                ? `<${url ? `a href="${esc(url)}" target="_blank" rel="noopener noreferrer"` : "span"} class="gift-thumb" data-icon="${iconFor(g.presente)}"><img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer"></${url ? "a" : "span"}>`
-                : `<span class="gift-thumb is-icon" aria-hidden="true">${iconFor(g.presente)}</span>`}
+            <li class="gift" role="button" tabindex="0" data-view="${esc(g.id)}" title="Ver detalhes">
+              <span class="gift-thumb is-icon" aria-hidden="true">${emojiFor(g)}</span>
               <div class="gift-body">
                 <div class="gift-name">${esc(g.presente)}</div>
-                ${(g.preco || links.length === 1) ? `<div class="gift-meta">
+                ${(g.preco || n) ? `<div class="gift-meta">
                   ${g.preco ? `<span class="price">${esc(g.preco)}</span>` : ""}
-                  ${links.length === 1 ? `<a class="link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(links[0].label || hostOf(url))}</a>` : ""}
+                  ${n ? `<span class="link-count">🔗 ${n === 1 ? "1 link" : n + " opções"}</span>` : ""}
                 </div>` : ""}
-                ${links.length > 1 ? `<div class="options">
-                  <span class="options-label">${links.length} opções:</span>
-                  ${links.map((l, i) => `<a class="option" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer"><b>${i + 1}</b>${esc(l.label || hostOf(l.url))}</a>`).join("")}
-                </div>` : ""}
-                ${g.notas ? `<div class="notes">${esc(g.notas)}</div>` : ""}
+                ${g.notas ? `<div class="notes clamp">${esc(g.notas)}</div>` : ""}
               </div>
               <div class="gift-actions">
                 <button class="icon-btn" title="Editar" data-edit="${esc(g.id)}">✏️</button>
@@ -253,40 +280,126 @@
     }).join("");
   }
 
+  /* ---------------- Ver detalhes ---------------- */
+  const view = $("#view");
+  function openView(g) {
+    if (!g) return;
+    state.viewingId = g.id;
+    const links = parseLinks(g.link);
+    $("#viewBody").innerHTML = `
+      <div class="view-head">
+        <span class="view-emoji" aria-hidden="true">${emojiFor(g)}</span>
+        <div>
+          <p class="view-person">${avatarHtml(g.pessoa, "background:" + colorFor(g.pessoa))} Para ${esc(g.pessoa)}</p>
+          <h2>${esc(g.presente)}</h2>
+          ${g.preco ? `<span class="price">${esc(g.preco)}</span>` : ""}
+        </div>
+      </div>
+      ${g.notas ? `<div class="view-section"><h3>Notas</h3><p class="view-notes">${esc(g.notas)}</p></div>` : ""}
+      <div class="view-section">
+        <h3>${links.length > 1 ? links.length + " opções" : "Onde comprar"}</h3>
+        ${links.length ? `<ol class="view-links">${links.map((l, i) => `
+          <li><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">
+            <b>${i + 1}</b>
+            <span><strong>${esc(l.label || hostOf(l.url))}</strong><small>${esc(hostOf(l.url))}</small></span>
+            <em>Abrir ↗</em>
+          </a></li>`).join("")}</ol>`
+        : `<p class="view-empty">Sem links. Qualquer loja serve!</p>`}
+      </div>`;
+    view.showModal();
+  }
+  $("#viewClose").addEventListener("click", () => view.close());
+  $("#viewEdit").addEventListener("click", () => {
+    const g = state.items.find((x) => String(x.id) === String(state.viewingId));
+    view.close();
+    openForm(g);
+  });
+  view.addEventListener("click", (e) => { if (e.target === view) view.close(); });
+
   /* ---------------- Form ---------------- */
   const dialog = $("#dialog");
   const form = $("#form");
+  const linksList = $("#linksList");
+
+  function addLinkRow(l = {}) {
+    const row = document.createElement("div");
+    row.className = "link-row";
+    row.innerHTML = `
+      <input class="link-label" maxlength="60" placeholder="Nome (opcional)" aria-label="Nome do link">
+      <input class="link-url" type="url" inputmode="url" maxlength="1000" placeholder="https://…" aria-label="Endereço do link">
+      <button type="button" class="icon-btn link-remove" title="Remover link" aria-label="Remover link">✕</button>`;
+    row.querySelector(".link-label").value = l.label || "";
+    row.querySelector(".link-url").value = l.url || "";
+    linksList.appendChild(row);
+    return row;
+  }
+  $("#addLinkBtn").addEventListener("click", () => addLinkRow().querySelector(".link-url").focus());
+  linksList.addEventListener("click", (e) => {
+    const rm = e.target.closest(".link-remove");
+    if (!rm) return;
+    rm.closest(".link-row").remove();
+    if (!linksList.children.length) addLinkRow();
+  });
+  function readLinks() {
+    const out = [], bad = [];
+    for (const row of linksList.querySelectorAll(".link-row")) {
+      const raw = row.querySelector(".link-url").value.trim();
+      if (!raw) continue;
+      const url = cleanUrl(raw);
+      if (!url) { bad.push(raw); continue; }
+      out.push({ url, label: row.querySelector(".link-label").value.replace(/[|\n]/g, " ").trim() });
+    }
+    return { links: out, bad };
+  }
+
+  // escolha do emoji
+  const PICKER = ["🎁", "📚", "🎮", "🎧", "👟", "👢", "👕", "👖", "👗", "🧥", "🧣", "🧦", "🩲", "👜", "🎒", "🧳", "💍", "⌚", "🕶️", "🌸", "💄", "🧴", "🍕", "🍳", "🍟", "☕", "🍱", "🔥", "🛋️", "🕯️", "🪴", "📱", "💻", "🎵", "⚽", "🚲", "🧸", "🧩", "🍫", "🍷", "🎟️", "💳", "✈️", "🚗"];
+  const picker = $("#emojiPicker");
+  function renderPicker() {
+    const chosen = form.elements.imagem.value;
+    const auto = autoEmoji({ presente: form.elements.presente.value, notas: form.elements.notas.value, link: serializeLinks(readLinks().links) });
+    picker.innerHTML = `<button type="button" class="emoji-opt auto" data-emoji="" aria-pressed="${!chosen}" title="Escolher automaticamente pelo nome">${auto}<small>Auto</small></button>` +
+      PICKER.map((e) => `<button type="button" class="emoji-opt" data-emoji="${e}" aria-pressed="${chosen === e}">${e}</button>`).join("");
+  }
+  picker.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-emoji]");
+    if (!b) return;
+    form.elements.imagem.value = b.dataset.emoji;
+    renderPicker();
+  });
+  form.elements.presente.addEventListener("input", () => { if (!form.elements.imagem.value) renderPicker(); });
 
   function openForm(item = {}, presetName = "") {
     state.editingId = item.id || null;
     form.reset();
     $("#formTitle").textContent = item.id ? "Editar sugestão" : "Nova sugestão";
     $("#formError").hidden = true;
-    for (const k of ["pessoa", "presente", "preco", "link", "notas"]) form.elements[k].value = item[k] || "";
-    form.elements.link.value = parseLinks(item.link).map((l) => (l.label ? l.label + " " + l.url : l.url)).join("\n");
-    form.elements.imagem.value = item.imagem && item.imagem !== NO_IMG && /^https?:/.test(item.imagem) ? item.imagem : "";
-    form.dataset.keepImg = item.imagem || "";
-    form.dataset.origLink = form.elements.link.value;
-    form.dataset.origImg = form.elements.imagem.value;
+    for (const k of ["pessoa", "presente", "preco", "notas"]) form.elements[k].value = item[k] || "";
+    form.elements.imagem.value = isEmoji(item.imagem) ? item.imagem : "";
+    linksList.innerHTML = "";
+    const links = parseLinks(item.link);
+    (links.length ? links : [{}]).forEach(addLinkRow);
     if (presetName) form.elements.pessoa.value = presetName;
+    renderPicker();
     dialog.showModal();
     (form.elements.pessoa.value ? form.elements.presente : form.elements.pessoa).focus();
   }
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const data = Object.fromEntries(new FormData(form));
-    for (const k in data) data[k] = data[k].trim();
+    const data = {};
+    for (const k of ["pessoa", "presente", "preco", "notas", "imagem"]) data[k] = String(form.elements[k].value || "").trim();
     if (!data.pessoa || !data.presente) return;
+    const { links, bad } = readLinks();
+    if (bad.length) {
+      $("#formError").textContent = "Este link não é válido: " + bad[0] + ". Confirma que começa por https://";
+      $("#formError").hidden = false;
+      return;
+    }
+    data.link = serializeLinks(links);
     // reutiliza a grafia de um nome já existente (ex.: "ines" → "Inês")
     const existing = groupByPerson(state.items).find((p) => norm(p.name) === norm(data.pessoa));
     if (existing) data.pessoa = existing.name;
-    // se o link mudou e a imagem não foi alterada à mão, volta a procurar a imagem
-    const linkChanged = data.link !== form.dataset.origLink;
-    data.link = serializeLinks(parseLinks(data.link));
-    if (data.imagem && !safeUrl(data.imagem)) data.imagem = "";
-    // sem alterações na imagem: mantém a atual (ex.: ilustração do site), a não ser que o link tenha mudado
-    if (state.editingId && data.imagem === form.dataset.origImg) data.imagem = linkChanged ? "" : form.dataset.keepImg;
 
     const btn = $("#saveBtn");
     btn.disabled = true;
@@ -298,7 +411,6 @@
       dialog.close();
       render();
       toast(state.editingId ? "Sugestão atualizada ✨" : "Sugestão adicionada 🎁");
-      fillMissingImages();
     } catch (err) {
       $("#formError").textContent = "Não foi possível guardar: " + err.message;
       $("#formError").hidden = false;
@@ -326,8 +438,8 @@
     const add = e.target.closest("[data-add]");
     const edit = e.target.closest("[data-edit]");
     const del = e.target.closest("[data-del]");
-    if (add) openForm({}, add.dataset.add);
-    if (edit) openForm(state.items.find((x) => String(x.id) === edit.dataset.edit));
+    if (add) return openForm({}, add.dataset.add);
+    if (edit) return openForm(state.items.find((x) => String(x.id) === edit.dataset.edit));
     if (del) {
       // confirmação dentro da própria página (sem janelas do browser)
       const box = del.closest(".gift-actions");
@@ -346,7 +458,13 @@
       return;
     }
     const yes = e.target.closest("[data-yes]");
-    if (yes) {
+    if (!yes) {
+      // clique no resto da prenda: ver detalhes
+      const li = e.target.closest("[data-view]");
+      if (li && !e.target.closest(".gift-actions, a")) openView(state.items.find((x) => String(x.id) === li.dataset.view));
+      return;
+    }
+    {
       yes.disabled = true;
       yes.textContent = "…";
       try {
@@ -357,6 +475,13 @@
         render();
         toast("Erro: " + err.message);
       }
+    }
+  });
+
+  $("#grid").addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-view]")) {
+      e.preventDefault();
+      openView(state.items.find((x) => String(x.id) === e.target.dataset.view));
     }
   });
 
@@ -390,10 +515,9 @@
   async function load() {
     try {
       state.items = await api.list();
-      if (!DEMO && state.items.length && !("imagem" in state.items[0])) hasImgCol = false;
+      if (!DEMO && state.items.length && !("imagem" in state.items[0])) hasEmojiCol = false;
       $("#status").textContent = "";
       render();
-      fillMissingImages();
     } catch (err) {
       $("#status").textContent = "Não foi possível carregar as sugestões. Tenta recarregar a página.";
       console.error(err);
@@ -411,12 +535,10 @@
     fig.appendChild(img);
     $("#addBtn").before(fig);
   }
-  // imagens que não carregam: volta ao ícone / às iniciais
+  // fotos de perfil que não carregam: volta às iniciais
   document.addEventListener("error", (e) => {
     const img = e.target;
     if (!(img instanceof HTMLImageElement)) return;
-    const thumb = img.closest(".gift-thumb");
-    if (thumb) { thumb.classList.add("is-icon"); thumb.textContent = thumb.dataset.icon || "🎁"; return; }
     const av = img.closest(".avatar");
     if (av) { av.classList.remove("has-img"); img.remove(); }
   }, true);
@@ -425,5 +547,5 @@
   snow();
   load();
   // mantém a lista atualizada se alguém adicionar algo enquanto a página está aberta
-  if (!DEMO) setInterval(() => { if (!dialog.open && document.visibilityState === "visible") api.list().then((i) => { state.items = i; render(); }).catch(() => {}); }, 30000);
+  if (!DEMO) setInterval(() => { if (!dialog.open && !view.open && document.visibilityState === "visible") api.list().then((i) => { state.items = i; render(); }).catch(() => {}); }, 30000);
 })();
