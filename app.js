@@ -1,43 +1,58 @@
 (() => {
   const cfg = window.PRENDAS_CONFIG || {};
-  const DEMO = !cfg.SCRIPT_URL;
-  const LS_KEY = "prendas-demo-v1";
+  const DEMO = !(cfg.SUPABASE_URL && cfg.SUPABASE_KEY);
+  const LS_KEY = "prendas-demo-v2";
   const COLORS = ["#b3261e", "#1f5f45", "#c27c0e", "#3b5ba5", "#8e3b8f", "#0f7c80", "#a6492b", "#5a7d1a"];
   const ICONS = ["🎁", "🎀", "🧸", "📚", "🧣", "🎧", "🍫", "🕯️", "☕", "🧩"];
 
   const $ = (s) => document.querySelector(s);
   const state = { items: [], filter: "", person: null, editingId: null };
 
-  /* ---------------- Data layer ---------------- */
+  /* ---------------- Data layer (Supabase REST) ---------------- */
+  const REST = (cfg.SUPABASE_URL || "").replace(/\/+$/, "") + "/rest/v1/sugestoes";
+  async function rest(query = "", opts = {}) {
+    const r = await fetch(REST + query, {
+      ...opts,
+      cache: "no-store",
+      headers: { apikey: cfg.SUPABASE_KEY, "Content-Type": "application/json", ...(opts.headers || {}) },
+    });
+    if (!r.ok) {
+      let msg = r.status + " " + r.statusText;
+      try { const j = await r.json(); msg = j.message || j.error || msg; } catch {}
+      throw new Error(msg);
+    }
+    const text = await r.text();
+    return text ? JSON.parse(text) : null;
+  }
+  const pick = (it) => ({
+    pessoa: it.pessoa || "", presente: it.presente || "", link: it.link || "",
+    preco: it.preco || "", notas: it.notas || "",
+  });
+
   const api = {
     async list() {
       if (DEMO) return demoLoad();
-      const r = await fetch(cfg.SCRIPT_URL, { cache: "no-store" });
-      return unwrap(await r.json());
+      return rest("?select=*&order=criado.asc");
     },
-    async send(payload) {
-      if (DEMO) return demoSend(payload);
-      // text/plain evita o "preflight" CORS que o Apps Script não suporta
-      const r = await fetch(cfg.SCRIPT_URL, { method: "POST", body: JSON.stringify(payload) });
-      return unwrap(await r.json());
+    async send({ action, id, item }) {
+      if (DEMO) return demoSend({ action, id, item });
+      const q = "?id=eq." + encodeURIComponent(id);
+      if (action === "add") await rest("", { method: "POST", body: JSON.stringify(pick(item)) });
+      if (action === "update") await rest(q, { method: "PATCH", body: JSON.stringify(pick(item)) });
+      if (action === "delete") await rest(q, { method: "DELETE" });
+      return api.list();
     },
   };
-  function unwrap(res) {
-    if (!res.ok) throw new Error(res.error || "Erro desconhecido");
-    return res.items;
-  }
 
   function demoLoad() {
     try {
       const raw = localStorage.getItem(LS_KEY);
       if (raw) return JSON.parse(raw);
     } catch {}
-    return [
-      { id: "d1", pessoa: "Avó Rosa", presente: "Manta de lã para o sofá", preco: "35 €", link: "", notas: "Cores neutras, bege ou cinzento", criado: "" },
-      { id: "d2", pessoa: "Avó Rosa", presente: "Livro de receitas tradicionais", preco: "20 €", link: "", notas: "", criado: "" },
-      { id: "d3", pessoa: "Tio João", presente: "Kit de ferramentas para bicicleta", preco: "25 €", link: "https://example.com", notas: "", criado: "" },
-      { id: "d4", pessoa: "Inês", presente: "Auscultadores sem fios", preco: "40 €", link: "", notas: "Brancos, se possível", criado: "" },
-    ];
+    return (cfg.DEMO_ITEMS || [
+      { pessoa: "Luan", presente: "Ténis Adidas Campus preto", preco: "100 €", link: "https://www.adidas.pt/sapatilhas-campus-00s/HQ8708.html", notas: "Tamanho 44" },
+      { pessoa: "Jorge", presente: "Livros", preco: "", link: "", notas: "Podem ser em 2ª mão, mas em português" },
+    ]).map((x, i) => ({ id: "d" + i, criado: "", preco: "", ...x }));
   }
   function demoSend({ action, id, item }) {
     let items = demoLoad();
@@ -60,6 +75,7 @@
 
   function groupByPerson(items) {
     const map = new Map();
+    for (const name of cfg.PARTICIPANTS || []) map.set(norm(name), { name, gifts: [] });
     for (const it of items) {
       const key = norm(it.pessoa);
       if (!key) continue;
@@ -114,11 +130,12 @@
           <span class="avatar">${esc(initials(p.name))}</span>
           <div>
             <h3>${esc(p.name)}</h3>
-            <small>${p.gifts.length} ${p.gifts.length === 1 ? "sugestão" : "sugestões"}</small>
+            <small>${p.gifts.length ? p.gifts.length + " " + (p.gifts.length === 1 ? "sugestão" : "sugestões") : "sem sugestões"}</small>
           </div>
           <button class="add-mini" title="Adicionar sugestão para ${esc(p.name)}" data-add="${esc(p.name)}">＋</button>
         </div>
         <ul class="gifts">
+          ${p.gifts.length ? "" : `<li class="gift gift-empty">Ainda sem sugestões. <button class="link-btn" data-add="${esc(p.name)}">Adicionar a primeira</button></li>`}
           ${p.gifts.map((g) => {
             const url = safeUrl(g.link);
             return `
@@ -282,5 +299,5 @@
   snow();
   load();
   // mantém a lista atualizada se alguém adicionar algo enquanto a página está aberta
-  if (!DEMO) setInterval(() => { if (!dialog.open && document.visibilityState === "visible") api.list().then((i) => { state.items = i; render(); }).catch(() => {}); }, 60000);
+  if (!DEMO) setInterval(() => { if (!dialog.open && document.visibilityState === "visible") api.list().then((i) => { state.items = i; render(); }).catch(() => {}); }, 30000);
 })();

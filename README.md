@@ -1,35 +1,31 @@
 # 🎁 Amigo Secreto · Família Castanheira
 
-Página simples onde toda a família deixa sugestões de prendas.
+Página onde toda a família deixa sugestões de prendas: adicionar, editar e apagar diretamente na página.
 
-- **Página**: ficheiros estáticos (`index.html`, `style.css`, `app.js`, `config.js`) alojados no **GitHub Pages**.
-- **Base de dados**: uma **folha de cálculo Google** (a vossa), através de um pequeno **Google Apps Script** (`apps-script/Code.gs`). Ninguém precisa de conta no GitHub para adicionar sugestões, e continuam a poder ver/editar tudo na folha.
+- **Página**: ficheiros estáticos (`index.html`, `style.css`, `app.js`, `config.js`) no **GitHub Pages**.
+- **Base de dados**: **Supabase** (gratuito). A tabela `sugestoes` é criada por `supabase/setup.sql`, que também importa as sugestões de 2026 do Excel.
 
-Sem `SCRIPT_URL` configurado, a página funciona em **modo demonstração** (guarda só no browser).
+Sem Supabase configurado, a página funciona em **modo demonstração** (guarda só no browser).
 
-## Configuração (≈10 minutos, uma vez)
+## Configuração (uma vez)
 
-### 1. Ligar a folha de cálculo
-1. Abrir a folha de cálculo Google → **Extensões › Apps Script**.
-2. Apagar o conteúdo e colar o código de [`apps-script/Code.gs`](apps-script/Code.gs). Guardar.
-3. **Implementar › Nova implementação** → tipo **Aplicação Web**:
-   - *Executar como*: **Eu**
-   - *Quem tem acesso*: **Qualquer pessoa**
-4. Autorizar e copiar o **URL da aplicação Web** (termina em `/exec`).
+### 1. Criar a base de dados
+1. Criar conta em <https://supabase.com> → **New project** (qualquer nome, ex. `prendas`; região Europa).
+2. No projeto: **SQL Editor › New query** → colar todo o conteúdo de [`supabase/setup.sql`](supabase/setup.sql) → **Run**.
+   Deve aparecer *Success*. Em **Table Editor › sugestoes** já se veem as sugestões importadas.
+3. **Project Settings › API** (ou **API Keys**) → copiar:
+   - **Project URL** (ex.: `https://abcdefgh.supabase.co`)
+   - a chave **anon** / **publishable** (⚠️ *não* a `service_role` / `secret`)
 
-O script cria automaticamente um separador **`Sugestoes`** com as colunas
-`id | pessoa | presente | link | preco | notas | criado`.
-Para importar as sugestões que já têm, copiem-nas para esse separador (deixem `id` com qualquer valor único, ex.: 1, 2, 3…).
-
-### 2. Configurar a página
-Editar `config.js` e colar o URL em `SCRIPT_URL`. Ajustar `EVENT_DATE` (data da troca) se necessário.
+### 2. Ligar a página
+Em `config.js`, preencher `SUPABASE_URL` e `SUPABASE_KEY`. A chave anon é pública por natureza: pode estar no código.
+A lista `PARTICIPANTS` define quem aparece sempre na página, mesmo sem sugestões.
 
 ### 3. Publicar no GitHub Pages
-No repositório: **Settings › Pages** → *Source*: **Deploy from a branch** → escolher o branch e a pasta `/ (root)`.
-O site fica em `https://<utilizador>.github.io/prendas/`.
-
-> ⚠️ Se mudarem o código do Apps Script, é preciso fazer **Implementar › Gerir implementações › Editar › Nova versão** para as alterações entrarem em vigor.
+**Settings › Pages** → *Source*: **Deploy from a branch** → branch e pasta `/ (root)` → **Save**.
+O site fica em `https://luansilva225.github.io/prendas/`.
 
 ## Notas
-- Qualquer pessoa com o link pode adicionar, editar ou apagar sugestões (é uma página de família, sem login). O histórico fica sempre na folha (Ficheiro › Histórico de versões).
-- Testar localmente: abrir `index.html` no browser.
+- Qualquer pessoa com o link pode adicionar, editar ou apagar (página de família, sem login).
+- Para ver/exportar os dados: Supabase › **Table Editor** (permite exportar CSV).
+- Projetos gratuitos do Supabase pausam após ~1 semana sem uso; basta entrar no painel e carregar em *Restore*. Com a família a usar a página, não acontece.

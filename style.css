@@ -174,6 +174,12 @@ code { background: rgba(0,0,0,.06); padding: 1px 5px; border-radius: 5px; font-s
 .gift-actions.confirming .icon-btn { width: auto; padding: 0 8px; font: 700 .85rem "Nunito", sans-serif; color: var(--ink); }
 .gift-actions.confirming .yes { background: var(--red); color: #fff; }
 
+.gift-empty { color: var(--muted); font-size: .92rem; display: block; }
+.gift-empty:hover { background: transparent; }
+.link-btn {
+  border: 0; background: none; padding: 0; cursor: pointer;
+  font: 700 .92rem "Nunito", sans-serif; color: var(--red); text-decoration: underline;
+}
 .empty {
   grid-column: 1 / -1; text-align: center; padding: 50px 16px;
   color: var(--muted); background: var(--surface); border-radius: var(--radius);
