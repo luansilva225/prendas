@@ -374,9 +374,14 @@
 
   if (cfg.TITLE) $("#title").textContent = cfg.TITLE;
   if (cfg.COVER_IMAGE) {
-    const hero = document.querySelector(".hero");
-    hero.style.setProperty("--cover", `url("${cfg.COVER_IMAGE.replace(/"/g, "%22")}")`);
-    hero.classList.add("has-cover");
+    const fig = document.createElement("figure");
+    fig.className = "cover";
+    const img = document.createElement("img");
+    img.src = cfg.COVER_IMAGE;
+    img.alt = "Ilustração da família " + (cfg.TITLE || "") + " à mesa de Natal";
+    img.addEventListener("error", () => fig.remove());
+    fig.appendChild(img);
+    $("#addBtn").before(fig);
   }
   // imagens que não carregam: volta ao ícone / às iniciais
   document.addEventListener("error", (e) => {

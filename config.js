@@ -11,11 +11,20 @@ window.PRENDAS_CONFIG = {
 
   // Fotos de perfil (caricaturas) — ficheiros na pasta img/avatars/. Quem não tiver, mostra as iniciais.
   AVATARS: {
-    // "Luan": "img/avatars/luan.webp",
+    "André": "img/avatars/andre.webp",
+    "Catarina": "img/avatars/catarina.webp",
+    "Flávia": "img/avatars/flavia.webp",
+    "Joana": "img/avatars/joana.webp",
+    "Jorge": "img/avatars/jorge.webp",
+    "Luan": "img/avatars/luan.webp",
+    "Margarida": "img/avatars/margarida.webp",
+    "Pedro": "img/avatars/pedro.webp",
+    "Sandro": "img/avatars/sandro.webp",
+    // "Elsa": "img/avatars/elsa.webp",
   },
 
-  // Imagem de capa da família (fica por trás do título). Deixa "" para usar só o fundo verde.
-  COVER_IMAGE: "",
+  // Ilustração de capa da família (aparece por baixo do título). Deixa "" para esconder.
+  COVER_IMAGE: "img/capa.webp",
 
   // Data da troca de prendas (AAAA-MM-DD) para a contagem decrescente. Deixa "" para esconder.
   EVENT_DATE: "2026-12-24",
