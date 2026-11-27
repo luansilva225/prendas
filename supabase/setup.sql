@@ -7,7 +7,7 @@ create table if not exists public.sugestoes (
   id       uuid primary key default gen_random_uuid(),
   pessoa   text not null check (char_length(pessoa) between 1 and 60),
   presente text not null check (char_length(presente) between 1 and 200),
-  link     text not null default '' check (char_length(link) <= 1000),
+  link     text not null default '' check (char_length(link) <= 3000),
   preco    text not null default '' check (char_length(preco) <= 30),
   notas    text not null default '' check (char_length(notas) <= 500),
   imagem   text not null default '' check (char_length(imagem) <= 1000),

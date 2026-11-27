@@ -53,17 +53,17 @@
         <input name="presente" required maxlength="200" placeholder="Ex.: Livro “O Principezinho”">
       </label>
 
-      <div class="row">
-        <label>Preço aprox.
-          <input name="preco" maxlength="30" placeholder="Ex.: 20 €">
-        </label>
-        <label>Link (opcional)
-          <input name="link" type="url" maxlength="500" placeholder="https://…">
-        </label>
-      </div>
+      <label>Preço aprox.
+        <input name="preco" maxlength="30" placeholder="Ex.: 20 €">
+      </label>
+
+      <label>Links (opcional — um por linha)
+        <textarea name="link" rows="3" maxlength="3000" placeholder="https://loja.pt/produto&#10;Opção 2: https://outra-loja.pt/…"></textarea>
+        <small class="hint">Podes pôr várias opções, cada uma na sua linha. Texto antes do link serve de nome.</small>
+      </label>
 
       <label>Imagem (opcional)
-        <input name="imagem" type="url" maxlength="1000" placeholder="Deixa vazio para procurar automaticamente">
+        <input name="imagem" type="url" maxlength="1000" placeholder="Deixa vazio para usar a foto do link">
       </label>
 
       <label>Notas (tamanho, cor, loja…)

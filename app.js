@@ -86,6 +86,35 @@
   const initials = (name) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   const safeUrl = (u) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ""; } catch { return ""; } };
   const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return "link"; } };
+  // imagens: URLs http(s) ou ficheiros do próprio site (img/...)
+  const safeImg = (u) => (/^img\/[\w\/.-]+$/.test(u || "") ? u : safeUrl(u));
+
+  /* ---------------- Vários links por sugestão ---------------- */
+  // Guardados no campo "link", um por linha: "texto opcional | https://…"
+  const TRACKING = /^(utm_|gclid|gad_|gbraid|wbraid|fbclid|_gl$|srsltid|dib|dib_tag|crid|qid|sprefix|sr$|aref|sp_csd|th$|psc$|ref$|ref_$|pd_rd|pf_rd|content-id|omnsearchpos)/i;
+  function cleanUrl(raw) {
+    let u = String(raw || "").trim();
+    if (/^www\./i.test(u)) u = "https://" + u;
+    let x;
+    try { x = new URL(u); } catch { return ""; }
+    if (!/^https?:$/.test(x.protocol)) return "";
+    const asin = x.hostname.includes("amazon.") && x.pathname.match(/\/dp\/([A-Z0-9]{10})/i);
+    if (asin) return `https://${x.hostname}/dp/${asin[1].toUpperCase()}`;
+    [...x.searchParams.keys()].forEach((k) => { if (TRACKING.test(k)) x.searchParams.delete(k); });
+    if (/^#?utm_|^#?omnsearch/.test(x.hash.slice(1))) x.hash = "";
+    return x.href;
+  }
+  function parseLinks(text) {
+    return String(text || "").split(/\n+/).map((line) => {
+      const m = line.match(/(https?:\/\/\S+|www\.\S+)/i);
+      if (!m) return null;
+      const url = cleanUrl(m[1]);
+      if (!url) return null;
+      const label = line.replace(m[1], " ").replace(/\s+/g, " ").replace(/^[\s|:\-–·]+|[\s|:\-–·]+$/g, "").trim();
+      return { url, label };
+    }).filter(Boolean);
+  }
+  const serializeLinks = (links) => links.map((l) => (l.label ? l.label + " | " + l.url : l.url)).join("\n");
 
   const AVATARS = cfg.AVATARS || {};
   const avatarFor = (name) => AVATARS[name] || Object.entries(AVATARS).find(([k]) => norm(k) === norm(name))?.[1] || "";
@@ -97,28 +126,16 @@
   }
 
   /* ---------------- Imagens das prendas ---------------- */
-  // 1) imagem de pré-visualização do link (via microlink.io)  2) pesquisa pelo título (Openverse)
+  // Só a foto do produto do (primeiro) link. Sem link, mostra um ícone em vez de uma imagem qualquer.
   const NO_IMG = "-";
+  const BAD_IMG = /logo|placeholder|default|\/SEO\/|Library-Sites|favicon|sprite|banner/i;
   async function findImage(g) {
-    const link = safeUrl(g.link);
-    if (link) {
+    for (const { url } of parseLinks(g.link).slice(0, 2)) {
       try {
-        const r = await fetch("https://api.microlink.io/?url=" + encodeURIComponent(link));
+        const r = await fetch("https://api.microlink.io/?url=" + encodeURIComponent(url));
         const j = await r.json();
         const img = j?.data?.image?.url;
-        if (img && safeUrl(img)) return img;
-      } catch {}
-    }
-    const q = String(g.presente || "")
-      .replace(/\b(tamanho|n\.?º|nr\.?º?)\s*\S+/gi, " ")
-      .replace(/[|:()\[\]"“”]+/g, " ").replace(/\s+/g, " ").trim().split(" ").slice(0, 6).join(" ");
-    if (q.length > 2) {
-      try {
-        const r = await fetch("https://api.openverse.org/v1/images/?page_size=1&mature=false&q=" + encodeURIComponent(q));
-        const j = await r.json();
-        const hit = j?.results?.[0];
-        const img = hit?.thumbnail || hit?.url;
-        if (img && safeUrl(img)) return img;
+        if (img && safeUrl(img) && !BAD_IMG.test(img)) return img;
       } catch {}
     }
     return NO_IMG;
@@ -205,17 +222,23 @@
         <ul class="gifts">
           ${p.gifts.length ? "" : `<li class="gift gift-empty">Ainda sem sugestões. <button class="link-btn" data-add="${esc(p.name)}">Adicionar a primeira</button></li>`}
           ${p.gifts.map((g) => {
-            const url = safeUrl(g.link);
+            const links = parseLinks(g.link);
+            const url = links[0]?.url || "";
+            const img = g.imagem && g.imagem !== NO_IMG ? safeImg(g.imagem) : "";
             return `
             <li class="gift">
-              ${g.imagem && g.imagem !== NO_IMG && safeUrl(g.imagem)
-                ? `<${url ? `a href="${esc(url)}" target="_blank" rel="noopener noreferrer"` : "span"} class="gift-thumb" data-icon="${iconFor(g.presente)}"><img src="${esc(g.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer"></${url ? "a" : "span"}>`
+              ${img
+                ? `<${url ? `a href="${esc(url)}" target="_blank" rel="noopener noreferrer"` : "span"} class="gift-thumb" data-icon="${iconFor(g.presente)}"><img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer"></${url ? "a" : "span"}>`
                 : `<span class="gift-thumb is-icon" aria-hidden="true">${iconFor(g.presente)}</span>`}
               <div class="gift-body">
                 <div class="gift-name">${esc(g.presente)}</div>
-                ${(g.preco || url) ? `<div class="gift-meta">
+                ${(g.preco || links.length === 1) ? `<div class="gift-meta">
                   ${g.preco ? `<span class="price">${esc(g.preco)}</span>` : ""}
-                  ${url ? `<a class="link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(hostOf(url))}</a>` : ""}
+                  ${links.length === 1 ? `<a class="link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(links[0].label || hostOf(url))}</a>` : ""}
+                </div>` : ""}
+                ${links.length > 1 ? `<div class="options">
+                  <span class="options-label">${links.length} opções:</span>
+                  ${links.map((l, i) => `<a class="option" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer"><b>${i + 1}</b>${esc(l.label || hostOf(l.url))}</a>`).join("")}
                 </div>` : ""}
                 ${g.notas ? `<div class="notes">${esc(g.notas)}</div>` : ""}
               </div>
@@ -240,8 +263,10 @@
     $("#formTitle").textContent = item.id ? "Editar sugestão" : "Nova sugestão";
     $("#formError").hidden = true;
     for (const k of ["pessoa", "presente", "preco", "link", "notas"]) form.elements[k].value = item[k] || "";
-    form.elements.imagem.value = item.imagem && item.imagem !== NO_IMG ? item.imagem : "";
-    form.dataset.origLink = item.link || "";
+    form.elements.link.value = parseLinks(item.link).map((l) => (l.label ? l.label + " " + l.url : l.url)).join("\n");
+    form.elements.imagem.value = item.imagem && item.imagem !== NO_IMG && /^https?:/.test(item.imagem) ? item.imagem : "";
+    form.dataset.keepImg = item.imagem || "";
+    form.dataset.origLink = form.elements.link.value;
     form.dataset.origImg = form.elements.imagem.value;
     if (presetName) form.elements.pessoa.value = presetName;
     dialog.showModal();
@@ -257,8 +282,11 @@
     const existing = groupByPerson(state.items).find((p) => norm(p.name) === norm(data.pessoa));
     if (existing) data.pessoa = existing.name;
     // se o link mudou e a imagem não foi alterada à mão, volta a procurar a imagem
-    if (state.editingId && data.link !== form.dataset.origLink && data.imagem === form.dataset.origImg) data.imagem = "";
+    const linkChanged = data.link !== form.dataset.origLink;
+    data.link = serializeLinks(parseLinks(data.link));
     if (data.imagem && !safeUrl(data.imagem)) data.imagem = "";
+    // sem alterações na imagem: mantém a atual (ex.: ilustração do site), a não ser que o link tenha mudado
+    if (state.editingId && data.imagem === form.dataset.origImg) data.imagem = linkChanged ? "" : form.dataset.keepImg;
 
     const btn = $("#saveBtn");
     btn.disabled = true;
