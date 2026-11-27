@@ -331,3 +331,22 @@ dialog.view { width: min(560px, calc(100vw - 32px)); }
 .emoji-opt[aria-pressed="true"] { border-color: var(--green); background: #e6f1ec; box-shadow: 0 0 0 2px var(--green); }
 .emoji-opt.auto { width: auto; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; }
 .emoji-opt.auto small { font: 700 .75rem "Nunito", sans-serif; color: var(--muted); }
+
+/* ---------- Prioridade ---------- */
+.gift-thumb { position: relative; overflow: visible; }
+.gift-thumb .prio {
+  position: absolute; top: -6px; left: -6px;
+  min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px;
+  display: grid; place-items: center;
+  background: var(--accent, var(--red)); color: #fff; border: 2px solid #fff;
+  font: 800 .7rem/1 "Nunito", sans-serif;
+}
+.prio-pill {
+  font-size: .8rem; font-weight: 800; color: #fff; background: var(--green);
+  padding: 1px 9px; border-radius: 999px;
+}
+#form select {
+  font: inherit; font-weight: 400; color: var(--ink); width: 100%;
+  border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: #fffdfa;
+}
+#form .row { grid-template-columns: 1fr 1.4fr; }

@@ -25,12 +25,14 @@
   }
   // A coluna "imagem" guarda o emoji escolhido à mão (vazia = automático).
   let hasEmojiCol = true;
+  let hasPrioCol = true; // fica false enquanto supabase/004_prioridade.sql não tiver sido corrido
   const pick = (it) => {
     const o = {
       pessoa: it.pessoa || "", presente: it.presente || "", link: it.link || "",
       preco: it.preco || "", notas: it.notas || "",
     };
     if (hasEmojiCol) o.imagem = it.imagem || "";
+    if (hasPrioCol && it.prioridade !== undefined) o.prioridade = Number(it.prioridade) || 0;
     return o;
   };
   async function write(query, method, item) {
@@ -38,6 +40,7 @@
       return await rest(query, { method, body: JSON.stringify(pick(item)) });
     } catch (err) {
       if (hasEmojiCol && /imagem/i.test(err.message)) { hasEmojiCol = false; return write(query, method, item); }
+      if (hasPrioCol && /prioridade/i.test(err.message)) { hasPrioCol = false; return write(query, method, item); }
       throw err;
     }
   }
@@ -53,6 +56,11 @@
       if (action === "add") await write("", "POST", item);
       if (action === "update") await write(q, "PATCH", item);
       if (action === "delete") await rest(q, { method: "DELETE" });
+      if (action === "reorder" && hasPrioCol) {
+        for (const [gid, prioridade] of item) {
+          await rest("?id=eq." + encodeURIComponent(gid), { method: "PATCH", body: JSON.stringify({ prioridade }) });
+        }
+      }
       return api.list();
     },
   };
@@ -72,6 +80,7 @@
     if (action === "add") items.push({ ...item, id: "d" + Date.now(), criado: new Date().toISOString() });
     if (action === "update") items = items.map((x) => (x.id === id ? { ...x, ...item } : x));
     if (action === "delete") items = items.filter((x) => x.id !== id);
+    if (action === "reorder") { const m = new Map(item); items = items.map((x) => (m.has(x.id) ? { ...x, prioridade: m.get(x.id) } : x)); }
     demoSave(items);
     return items;
   }
@@ -193,6 +202,10 @@
   }
   const emojiFor = (g) => (isEmoji(g.imagem) ? g.imagem : autoEmoji(g));
 
+  // prioridade 1 primeiro; sem prioridade (0) vai para o fim, por ordem de criação
+  const prio = (g) => (Number(g.prioridade) > 0 ? Number(g.prioridade) : 1e6);
+  const byPriority = (a, b) => prio(a) - prio(b) || String(a.criado || "").localeCompare(String(b.criado || ""));
+
   function groupByPerson(items) {
     const map = new Map();
     for (const name of cfg.PARTICIPANTS || []) map.set(norm(name), { name, gifts: [] });
@@ -202,6 +215,7 @@
       if (!map.has(key)) map.set(key, { name: it.pessoa.trim(), gifts: [] });
       map.get(key).gifts.push(it);
     }
+    for (const p of map.values()) p.gifts.sort(byPriority);
     return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, "pt"));
   }
 
@@ -256,11 +270,11 @@
         </div>
         <ul class="gifts">
           ${p.gifts.length ? "" : `<li class="gift gift-empty">Ainda sem sugestões. <button class="link-btn" data-add="${esc(p.name)}">Adicionar a primeira</button></li>`}
-          ${p.gifts.map((g) => {
+          ${p.gifts.map((g, gi) => {
             const n = parseLinks(g.link).length;
             return `
             <li class="gift" role="button" tabindex="0" data-view="${esc(g.id)}" title="Ver detalhes">
-              <span class="gift-thumb is-icon" aria-hidden="true">${emojiFor(g)}</span>
+              <span class="gift-thumb is-icon" aria-hidden="true">${emojiFor(g)}<b class="prio" title="Prioridade ${gi + 1}">${gi + 1}</b></span>
               <div class="gift-body">
                 <div class="gift-name">${esc(g.presente)}</div>
                 ${(g.preco || n) ? `<div class="gift-meta">
@@ -280,6 +294,9 @@
     }).join("");
   }
 
+  const giftsOf = (name, exceptId) => state.items.filter((x) => norm(x.pessoa) === norm(name) && String(x.id) !== String(exceptId)).sort(byPriority);
+  const positionOf = (g) => giftsOf(g.pessoa).findIndex((x) => String(x.id) === String(g.id)) + 1;
+
   /* ---------------- Ver detalhes ---------------- */
   const view = $("#view");
   function openView(g) {
@@ -292,7 +309,10 @@
         <div>
           <p class="view-person">${avatarHtml(g.pessoa, "background:" + colorFor(g.pessoa))} Para ${esc(g.pessoa)}</p>
           <h2>${esc(g.presente)}</h2>
-          ${g.preco ? `<span class="price">${esc(g.preco)}</span>` : ""}
+          <div class="gift-meta">
+            <span class="prio-pill">Prioridade ${positionOf(g)}</span>
+            ${g.preco ? `<span class="price">${esc(g.preco)}</span>` : ""}
+          </div>
         </div>
       </div>
       ${g.notas ? `<div class="view-section"><h3>Notas</h3><p class="view-notes">${esc(g.notas)}</p></div>` : ""}
@@ -369,6 +389,18 @@
   });
   form.elements.presente.addEventListener("input", () => { if (!form.elements.imagem.value) renderPicker(); });
 
+  // prioridade: 1..N para a pessoa escolhida (nova sugestão entra no fim por omissão)
+  function renderPrio(selected) {
+    const sel = form.elements.prioridade;
+    const name = form.elements.pessoa.value.trim();
+    const total = giftsOf(name, state.editingId).length + 1;
+    const pos = selected > 0 ? Math.min(selected, total) : total;
+    sel.innerHTML = Array.from({ length: total }, (_, i) => `<option value="${i + 1}">${i + 1}${i === 0 ? " — a que mais quero" : ""}${i + 1 === total && total > 1 ? " — a última" : ""}</option>`).join("");
+    sel.value = String(pos);
+    $("#prioField").hidden = !hasPrioCol;
+  }
+  form.elements.pessoa.addEventListener("change", () => renderPrio(Number(form.elements.prioridade.value)));
+
   function openForm(item = {}, presetName = "") {
     state.editingId = item.id || null;
     form.reset();
@@ -380,6 +412,8 @@
     const links = parseLinks(item.link);
     (links.length ? links : [{}]).forEach(addLinkRow);
     if (presetName) form.elements.pessoa.value = presetName;
+    form.dataset.origPos = item.id ? String(positionOf(item)) : "";
+    renderPrio(item.id ? positionOf(item) : 0);
     renderPicker();
     dialog.showModal();
     (form.elements.pessoa.value ? form.elements.presente : form.elements.pessoa).focus();
@@ -400,14 +434,25 @@
     // reutiliza a grafia de um nome já existente (ex.: "ines" → "Inês")
     const existing = groupByPerson(state.items).find((p) => norm(p.name) === norm(data.pessoa));
     if (existing) data.pessoa = existing.name;
+    const wantedPos = Number(form.elements.prioridade.value) || 0;
 
     const btn = $("#saveBtn");
     btn.disabled = true;
     btn.textContent = "A guardar…";
     try {
+      const before = new Set(state.items.map((x) => String(x.id)));
       state.items = await api.send(state.editingId
         ? { action: "update", id: state.editingId, item: data }
         : { action: "add", item: data });
+      // coloca a sugestão na posição escolhida e renumera as da mesma pessoa (1, 2, 3…)
+      const savedId = state.editingId || state.items.find((x) => !before.has(String(x.id)))?.id;
+      if (hasPrioCol && savedId && wantedPos) {
+        const others = giftsOf(data.pessoa, savedId);
+        others.splice(wantedPos - 1, 0, { id: savedId });
+        const changes = others.map((x, i) => [x.id, i + 1])
+          .filter(([gid, p]) => Number(state.items.find((y) => String(y.id) === String(gid))?.prioridade) !== p);
+        if (changes.length) state.items = await api.send({ action: "reorder", item: changes });
+      }
       dialog.close();
       render();
       toast(state.editingId ? "Sugestão atualizada ✨" : "Sugestão adicionada 🎁");
@@ -468,7 +513,12 @@
       yes.disabled = true;
       yes.textContent = "…";
       try {
+        const gone = state.items.find((x) => String(x.id) === yes.dataset.yes);
         state.items = await api.send({ action: "delete", id: yes.dataset.yes });
+        if (hasPrioCol && gone) {
+          const changes = giftsOf(gone.pessoa).map((x, i) => [x.id, i + 1]).filter(([gid, p], i) => Number(giftsOf(gone.pessoa)[i].prioridade) !== p);
+          if (changes.length) state.items = await api.send({ action: "reorder", item: changes });
+        }
         render();
         toast("Sugestão apagada");
       } catch (err) {
@@ -516,6 +566,7 @@
     try {
       state.items = await api.list();
       if (!DEMO && state.items.length && !("imagem" in state.items[0])) hasEmojiCol = false;
+      if (!DEMO && state.items.length && !("prioridade" in state.items[0])) hasPrioCol = false;
       $("#status").textContent = "";
       render();
     } catch (err) {
