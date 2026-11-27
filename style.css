@@ -345,8 +345,14 @@ dialog.view { width: min(560px, calc(100vw - 32px)); }
   font-size: .8rem; font-weight: 800; color: #fff; background: var(--green);
   padding: 1px 9px; border-radius: 999px;
 }
-#form select {
-  font: inherit; font-weight: 400; color: var(--ink); width: 100%;
-  border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: #fffdfa;
+
+
+/* ---------- Arrastar ---------- */
+.drag-handle {
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px;
+  cursor: grab; color: var(--muted); font-size: 1.1rem; touch-action: none; user-select: none;
 }
-#form .row { grid-template-columns: 1fr 1.4fr; }
+.drag-handle:hover { background: rgba(0,0,0,.06); color: var(--ink); }
+.drag-handle:active { cursor: grabbing; }
+.drag-ghost { opacity: .35; background: #f3ece3; }
+.drag-chosen { background: #fff; box-shadow: 0 8px 24px rgba(60,30,10,.18); border-radius: 12px; }

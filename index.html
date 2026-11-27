@@ -53,14 +53,9 @@
         <input name="presente" required maxlength="200" placeholder="Ex.: Livro “O Principezinho”">
       </label>
 
-      <div class="row">
-        <label>Preço aprox.
-          <input name="preco" maxlength="30" placeholder="Ex.: 20 €">
-        </label>
-        <label id="prioField">Prioridade
-          <select name="prioridade"></select>
-        </label>
-      </div>
+      <label>Preço aprox.
+        <input name="preco" maxlength="30" placeholder="Ex.: 20 €">
+      </label>
 
       <div class="field">
         <span class="field-label">Links (opcional)</span>
@@ -100,6 +95,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
   <script src="config.js"></script>
   <script src="app.js"></script>
 </body>

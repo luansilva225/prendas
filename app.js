@@ -268,7 +268,7 @@
           </div>
           <button class="add-mini" title="Adicionar sugestão para ${esc(p.name)}" data-add="${esc(p.name)}">＋</button>
         </div>
-        <ul class="gifts">
+        <ul class="gifts" data-person="${esc(p.name)}">
           ${p.gifts.length ? "" : `<li class="gift gift-empty">Ainda sem sugestões. <button class="link-btn" data-add="${esc(p.name)}">Adicionar a primeira</button></li>`}
           ${p.gifts.map((g, gi) => {
             const n = parseLinks(g.link).length;
@@ -284,6 +284,7 @@
                 ${g.notas ? `<div class="notes clamp">${esc(g.notas)}</div>` : ""}
               </div>
               <div class="gift-actions">
+                ${hasPrioCol && p.gifts.length > 1 ? `<span class="drag-handle" title="Arrastar para mudar a ordem" aria-label="Arrastar para mudar a ordem">⠿</span>` : ""}
                 <button class="icon-btn" title="Editar" data-edit="${esc(g.id)}">✏️</button>
                 <button class="icon-btn" title="Apagar" data-del="${esc(g.id)}">🗑️</button>
               </div>
@@ -292,6 +293,42 @@
         </ul>
       </article>`;
     }).join("");
+    enableDrag();
+  }
+
+  /* ---------------- Arrastar para reordenar ---------------- */
+  const sortables = [];
+  function enableDrag() {
+    sortables.splice(0).forEach((x) => x.destroy());
+    if (!hasPrioCol || !window.Sortable) return;
+    document.querySelectorAll("#grid .gifts").forEach((ul) => {
+      sortables.push(Sortable.create(ul, {
+        handle: ".drag-handle",
+        draggable: ".gift[data-view]",
+        animation: 160,
+        ghostClass: "drag-ghost",
+        chosenClass: "drag-chosen",
+        onStart: () => { state.dragging = true; },
+        onEnd: async (ev) => {
+          state.dragging = false;
+          if (ev.oldIndex === ev.newIndex) return;
+          const ids = [...ul.querySelectorAll(".gift[data-view]")].map((li) => li.dataset.view);
+          const changes = ids.map((gid, i) => [gid, i + 1])
+            .filter(([gid, p]) => Number(state.items.find((y) => String(y.id) === gid)?.prioridade) !== p);
+          // atualiza já no ecrã e depois guarda
+          changes.forEach(([gid, p]) => { const g = state.items.find((y) => String(y.id) === gid); if (g) g.prioridade = p; });
+          render();
+          try {
+            state.items = await api.send({ action: "reorder", item: changes });
+            render();
+            toast("Ordem guardada ✨");
+          } catch (err) {
+            toast("Não foi possível guardar a ordem: " + err.message);
+            load();
+          }
+        },
+      }));
+    });
   }
 
   const giftsOf = (name, exceptId) => state.items.filter((x) => norm(x.pessoa) === norm(name) && String(x.id) !== String(exceptId)).sort(byPriority);
@@ -389,18 +426,6 @@
   });
   form.elements.presente.addEventListener("input", () => { if (!form.elements.imagem.value) renderPicker(); });
 
-  // prioridade: 1..N para a pessoa escolhida (nova sugestão entra no fim por omissão)
-  function renderPrio(selected) {
-    const sel = form.elements.prioridade;
-    const name = form.elements.pessoa.value.trim();
-    const total = giftsOf(name, state.editingId).length + 1;
-    const pos = selected > 0 ? Math.min(selected, total) : total;
-    sel.innerHTML = Array.from({ length: total }, (_, i) => `<option value="${i + 1}">${i + 1}${i === 0 ? " — a que mais quero" : ""}${i + 1 === total && total > 1 ? " — a última" : ""}</option>`).join("");
-    sel.value = String(pos);
-    $("#prioField").hidden = !hasPrioCol;
-  }
-  form.elements.pessoa.addEventListener("change", () => renderPrio(Number(form.elements.prioridade.value)));
-
   function openForm(item = {}, presetName = "") {
     state.editingId = item.id || null;
     form.reset();
@@ -412,8 +437,6 @@
     const links = parseLinks(item.link);
     (links.length ? links : [{}]).forEach(addLinkRow);
     if (presetName) form.elements.pessoa.value = presetName;
-    form.dataset.origPos = item.id ? String(positionOf(item)) : "";
-    renderPrio(item.id ? positionOf(item) : 0);
     renderPicker();
     dialog.showModal();
     (form.elements.pessoa.value ? form.elements.presente : form.elements.pessoa).focus();
@@ -434,25 +457,16 @@
     // reutiliza a grafia de um nome já existente (ex.: "ines" → "Inês")
     const existing = groupByPerson(state.items).find((p) => norm(p.name) === norm(data.pessoa));
     if (existing) data.pessoa = existing.name;
-    const wantedPos = Number(form.elements.prioridade.value) || 0;
+    // nova sugestão entra no fim da lista da pessoa
+    if (!state.editingId) data.prioridade = giftsOf(data.pessoa).reduce((m, x) => Math.max(m, Number(x.prioridade) || 0), 0) + 1;
 
     const btn = $("#saveBtn");
     btn.disabled = true;
     btn.textContent = "A guardar…";
     try {
-      const before = new Set(state.items.map((x) => String(x.id)));
       state.items = await api.send(state.editingId
         ? { action: "update", id: state.editingId, item: data }
         : { action: "add", item: data });
-      // coloca a sugestão na posição escolhida e renumera as da mesma pessoa (1, 2, 3…)
-      const savedId = state.editingId || state.items.find((x) => !before.has(String(x.id)))?.id;
-      if (hasPrioCol && savedId && wantedPos) {
-        const others = giftsOf(data.pessoa, savedId);
-        others.splice(wantedPos - 1, 0, { id: savedId });
-        const changes = others.map((x, i) => [x.id, i + 1])
-          .filter(([gid, p]) => Number(state.items.find((y) => String(y.id) === String(gid))?.prioridade) !== p);
-        if (changes.length) state.items = await api.send({ action: "reorder", item: changes });
-      }
       dialog.close();
       render();
       toast(state.editingId ? "Sugestão atualizada ✨" : "Sugestão adicionada 🎁");
@@ -598,5 +612,5 @@
   snow();
   load();
   // mantém a lista atualizada se alguém adicionar algo enquanto a página está aberta
-  if (!DEMO) setInterval(() => { if (!dialog.open && !view.open && document.visibilityState === "visible") api.list().then((i) => { state.items = i; render(); }).catch(() => {}); }, 30000);
+  if (!DEMO) setInterval(() => { if (!dialog.open && !view.open && !state.dragging && document.visibilityState === "visible") api.list().then((i) => { state.items = i; render(); }).catch(() => {}); }, 30000);
 })();
