@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Amigo Secreto · Família Castanheira</title>
+  <meta name="description" content="Lista de sugestões de prendas para o amigo secreto da família.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="snow" aria-hidden="true"></div>
+    <p class="eyebrow">🎄 Amigo Secreto</p>
+    <h1 id="title">Família Castanheira</h1>
+    <p class="lead">Deixa aqui as tuas ideias de prendas para que quem te calhou acerte em cheio.</p>
+    <div id="countdown" class="countdown" hidden></div>
+    <button class="btn btn-primary btn-lg" id="addBtn">＋ Adicionar sugestão</button>
+  </header>
+
+  <div id="demoBanner" class="banner" hidden>
+    Modo demonstração — as sugestões estão guardadas só neste browser. Configura o <code>SCRIPT_URL</code> em <code>config.js</code> para partilhar com a família.
+  </div>
+
+  <main class="wrap">
+    <div class="toolbar">
+      <label class="search">
+        <span aria-hidden="true">🔍</span>
+        <input id="search" type="search" placeholder="Procurar pessoa ou prenda…" autocomplete="off">
+      </label>
+      <div id="chips" class="chips" role="list"></div>
+    </div>
+
+    <div id="status" class="status">A carregar sugestões…</div>
+    <section id="grid" class="grid" aria-live="polite"></section>
+  </main>
+
+  <footer class="foot">Feito com ❤️ para a família</footer>
+
+  <dialog id="dialog">
+    <form id="form" method="dialog">
+      <h2 id="formTitle">Nova sugestão</h2>
+
+      <label>Para quem é?
+        <input name="pessoa" list="people" required maxlength="60" placeholder="O teu nome">
+        <datalist id="people"></datalist>
+      </label>
+
+      <label>Prenda
+        <input name="presente" required maxlength="200" placeholder="Ex.: Livro “O Principezinho”">
+      </label>
+
+      <div class="row">
+        <label>Preço aprox.
+          <input name="preco" maxlength="30" placeholder="Ex.: 20 €">
+        </label>
+        <label>Link (opcional)
+          <input name="link" type="url" maxlength="500" placeholder="https://…">
+        </label>
+      </div>
+
+      <label>Notas (tamanho, cor, loja…)
+        <textarea name="notas" rows="2" maxlength="500" placeholder="Ex.: tamanho M, de preferência azul"></textarea>
+      </label>
+
+      <p id="formError" class="form-error" hidden></p>
+
+      <div class="actions">
+        <button type="button" class="btn btn-ghost" id="cancelBtn">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="saveBtn">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

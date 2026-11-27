@@ -1,0 +1,221 @@
+:root {
+  --bg: #fbf6ef;
+  --surface: #ffffff;
+  --ink: #2b211c;
+  --muted: #7a6a60;
+  --line: #eadfd3;
+  --red: #b3261e;
+  --red-dark: #8c1d17;
+  --green: #1f5f45;
+  --gold: #d9a441;
+  --shadow: 0 1px 2px rgba(60, 30, 10, .06), 0 8px 24px rgba(60, 30, 10, .08);
+  --radius: 18px;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.5 "Nunito", system-ui, sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+a { color: var(--red); }
+code { background: rgba(0,0,0,.06); padding: 1px 5px; border-radius: 5px; font-size: .9em; }
+
+/* ---------- Hero ---------- */
+.hero {
+  position: relative;
+  text-align: center;
+  padding: 56px 16px 64px;
+  color: #fff;
+  background:
+    radial-gradient(circle at 15% 20%, rgba(255,255,255,.12) 0 2px, transparent 3px) 0 0 / 46px 46px,
+    radial-gradient(circle at 70% 60%, rgba(255,255,255,.09) 0 1.5px, transparent 2.5px) 0 0 / 34px 34px,
+    linear-gradient(160deg, #1f5f45 0%, #174734 55%, #123828 100%);
+  border-radius: 0 0 36px 36px;
+  overflow: hidden;
+}
+.eyebrow {
+  margin: 0 0 6px;
+  font-weight: 800;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  font-size: .8rem;
+  color: var(--gold);
+}
+.hero h1 {
+  margin: 0;
+  font: 800 clamp(2.1rem, 7vw, 3.6rem)/1.05 "Fraunces", Georgia, serif;
+}
+.lead { max-width: 520px; margin: 14px auto 22px; opacity: .9; font-size: 1.05rem; }
+.countdown {
+  display: inline-flex; gap: 8px; align-items: center;
+  margin: 0 auto 22px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.12);
+  font-weight: 700;
+}
+.countdown[hidden] { display: none; }
+.hero .btn-lg { display: block; margin: 0 auto; }
+
+/* ---------- Buttons ---------- */
+.btn {
+  appearance: none; border: 0; cursor: pointer;
+  font: 700 1rem "Nunito", sans-serif;
+  padding: 11px 20px; border-radius: 999px;
+  transition: transform .12s ease, background .15s ease, box-shadow .15s ease;
+}
+.btn:active { transform: scale(.97); }
+.btn-primary { background: var(--red); color: #fff; box-shadow: 0 4px 14px rgba(179,38,30,.35); }
+.btn-primary:hover { background: var(--red-dark); }
+.btn-primary:disabled { opacity: .6; cursor: wait; }
+.btn-ghost { background: transparent; color: var(--muted); }
+.btn-ghost:hover { background: rgba(0,0,0,.05); }
+.btn-lg { padding: 14px 28px; font-size: 1.08rem; }
+
+/* ---------- Banner ---------- */
+.banner {
+  max-width: 1100px; margin: 18px auto 0; padding: 12px 16px;
+  background: #fff4d6; border: 1px solid #f1d98e; border-radius: 12px;
+  font-size: .92rem; color: #6b5212;
+  width: calc(100% - 32px);
+}
+
+/* ---------- Toolbar ---------- */
+.wrap { max-width: 1100px; margin: 0 auto; padding: 24px 16px 40px; }
+.toolbar { display: flex; flex-direction: column; gap: 12px; margin-bottom: 22px; }
+.search {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: 999px; padding: 0 16px; box-shadow: var(--shadow);
+}
+.search input {
+  flex: 1; border: 0; outline: 0; background: transparent;
+  font: inherit; padding: 12px 0; color: var(--ink); min-width: 0;
+}
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  border-radius: 999px; padding: 6px 12px 6px 6px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+  font: 700 .9rem "Nunito", sans-serif;
+}
+.chip .avatar { width: 24px; height: 24px; font-size: .7rem; }
+.chip[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
+.chip.all { padding-left: 12px; }
+
+/* ---------- Grid & cards ---------- */
+.status { text-align: center; color: var(--muted); padding: 30px 0; }
+.status:empty { display: none; }
+.grid {
+  display: grid; gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  align-items: start;
+}
+@media (max-width: 360px) { .grid { grid-template-columns: 1fr; } }
+
+.card {
+  background: var(--surface); border-radius: var(--radius);
+  box-shadow: var(--shadow); overflow: hidden;
+  border-top: 5px solid var(--accent, var(--red));
+  animation: pop .35s ease both;
+}
+@keyframes pop { from { opacity: 0; transform: translateY(8px); } }
+.card-head {
+  display: flex; align-items: center; gap: 12px;
+  padding: 16px 18px 12px;
+}
+.avatar {
+  flex: none; width: 44px; height: 44px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--accent, var(--red)); color: #fff;
+  font-weight: 800; letter-spacing: .02em;
+}
+.card-head h3 { margin: 0; font: 700 1.25rem/1.2 "Fraunces", Georgia, serif; }
+.card-head small { color: var(--muted); }
+.card-head .add-mini {
+  margin-left: auto; width: 34px; height: 34px; border-radius: 50%;
+  border: 1px dashed var(--line); background: transparent; cursor: pointer;
+  color: var(--muted); font-size: 1.2rem; line-height: 1;
+}
+.card-head .add-mini:hover { border-color: var(--accent); color: var(--accent); }
+
+.gifts { list-style: none; margin: 0; padding: 0 10px 12px; }
+.gift {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 10px 8px; border-radius: 12px;
+}
+.gift + .gift { border-top: 1px dashed var(--line); }
+.gift:hover { background: #fdf9f4; }
+.gift-icon { font-size: 1.25rem; line-height: 1.4; }
+.gift-body { flex: 1; min-width: 0; }
+.gift-name { font-weight: 700; overflow-wrap: anywhere; }
+.gift-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; align-items: center; }
+.price {
+  font-size: .8rem; font-weight: 800; color: var(--green);
+  background: #e6f1ec; padding: 1px 8px; border-radius: 999px;
+}
+.link { font-size: .85rem; font-weight: 700; text-decoration: none; }
+.link:hover { text-decoration: underline; }
+.notes { color: var(--muted); font-size: .9rem; margin-top: 2px; overflow-wrap: anywhere; }
+.gift-actions { display: flex; gap: 2px; opacity: .55; transition: opacity .15s; }
+.gift:hover .gift-actions, .gift:focus-within .gift-actions { opacity: 1; }
+.icon-btn {
+  border: 0; background: transparent; cursor: pointer;
+  width: 30px; height: 30px; border-radius: 8px; font-size: .95rem;
+}
+.icon-btn:hover { background: rgba(0,0,0,.06); }
+
+.empty {
+  grid-column: 1 / -1; text-align: center; padding: 50px 16px;
+  color: var(--muted); background: var(--surface); border-radius: var(--radius);
+  border: 2px dashed var(--line);
+}
+.empty .big { font-size: 2.6rem; }
+
+/* ---------- Dialog ---------- */
+dialog {
+  border: 0; border-radius: 22px; padding: 0;
+  width: min(520px, calc(100vw - 32px));
+  box-shadow: 0 20px 60px rgba(0,0,0,.3);
+  color: var(--ink);
+}
+dialog::backdrop { background: rgba(20, 30, 25, .55); backdrop-filter: blur(3px); }
+#form { padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+#form h2 { margin: 0 0 4px; font: 700 1.5rem "Fraunces", Georgia, serif; }
+#form label { display: flex; flex-direction: column; gap: 5px; font-weight: 700; font-size: .9rem; }
+#form input, #form textarea {
+  font: inherit; font-weight: 400; color: var(--ink);
+  border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
+  background: #fffdfa; width: 100%;
+}
+#form input:focus, #form textarea:focus { outline: 2px solid var(--green); outline-offset: 0; border-color: transparent; }
+#form .row { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; }
+@media (max-width: 480px) { #form .row { grid-template-columns: 1fr; } }
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.form-error { margin: 0; color: var(--red); font-weight: 700; font-size: .9rem; }
+
+/* ---------- Toast ---------- */
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+  background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 999px;
+  font-weight: 700; box-shadow: var(--shadow); z-index: 20;
+  max-width: calc(100vw - 32px);
+}
+
+.foot { text-align: center; color: var(--muted); font-size: .9rem; padding: 10px 16px 40px; }
+
+/* ---------- Snow ---------- */
+.snow { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.hero > :not(.snow) { position: relative; }
+.flake {
+  position: absolute; top: -12px; color: #fff; opacity: .8;
+  animation: fall linear infinite;
+  text-shadow: 0 0 4px rgba(0,0,0,.08);
+}
+@keyframes fall { to { transform: translateY(520px) rotate(240deg); } }
+@media (prefers-reduced-motion: reduce) { .snow { display: none; } .card { animation: none; } }
