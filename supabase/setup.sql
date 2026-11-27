@@ -10,6 +10,7 @@ create table if not exists public.sugestoes (
   link     text not null default '' check (char_length(link) <= 1000),
   preco    text not null default '' check (char_length(preco) <= 30),
   notas    text not null default '' check (char_length(notas) <= 500),
+  imagem   text not null default '' check (char_length(imagem) <= 1000),
   criado   timestamptz not null default now()
 );
 

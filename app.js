@@ -24,10 +24,23 @@
     const text = await r.text();
     return text ? JSON.parse(text) : null;
   }
-  const pick = (it) => ({
-    pessoa: it.pessoa || "", presente: it.presente || "", link: it.link || "",
-    preco: it.preco || "", notas: it.notas || "",
-  });
+  let hasImgCol = true; // fica false se a coluna "imagem" ainda não existir no Supabase
+  const pick = (it) => {
+    const o = {
+      pessoa: it.pessoa || "", presente: it.presente || "", link: it.link || "",
+      preco: it.preco || "", notas: it.notas || "",
+    };
+    if (hasImgCol && it.imagem !== undefined) o.imagem = it.imagem || "";
+    return o;
+  };
+  async function write(query, method, item) {
+    try {
+      return await rest(query, { method, body: JSON.stringify(pick(item)) });
+    } catch (err) {
+      if (hasImgCol && /imagem/i.test(err.message)) { hasImgCol = false; return write(query, method, item); }
+      throw err;
+    }
+  }
 
   const api = {
     async list() {
@@ -37,8 +50,8 @@
     async send({ action, id, item }) {
       if (DEMO) return demoSend({ action, id, item });
       const q = "?id=eq." + encodeURIComponent(id);
-      if (action === "add") await rest("", { method: "POST", body: JSON.stringify(pick(item)) });
-      if (action === "update") await rest(q, { method: "PATCH", body: JSON.stringify(pick(item)) });
+      if (action === "add") await write("", "POST", item);
+      if (action === "update") await write(q, "PATCH", item);
       if (action === "delete") await rest(q, { method: "DELETE" });
       return api.list();
     },
@@ -59,9 +72,10 @@
     if (action === "add") items.push({ ...item, id: "d" + Date.now(), criado: new Date().toISOString() });
     if (action === "update") items = items.map((x) => (x.id === id ? { ...x, ...item } : x));
     if (action === "delete") items = items.filter((x) => x.id !== id);
-    try { localStorage.setItem(LS_KEY, JSON.stringify(items)); } catch {}
+    demoSave(items);
     return items;
   }
+  function demoSave(items) { try { localStorage.setItem(LS_KEY, JSON.stringify(items)); } catch {} }
 
   /* ---------------- Helpers ---------------- */
   const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -72,6 +86,60 @@
   const initials = (name) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   const safeUrl = (u) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ""; } catch { return ""; } };
   const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return "link"; } };
+
+  const AVATARS = cfg.AVATARS || {};
+  const avatarFor = (name) => AVATARS[name] || Object.entries(AVATARS).find(([k]) => norm(k) === norm(name))?.[1] || "";
+  function avatarHtml(name, extraStyle = "") {
+    const src = avatarFor(name);
+    return src
+      ? `<span class="avatar has-img" style="${extraStyle}"><img src="${esc(src)}" alt="" loading="lazy"></span>`
+      : `<span class="avatar" style="${extraStyle}">${esc(initials(name))}</span>`;
+  }
+
+  /* ---------------- Imagens das prendas ---------------- */
+  // 1) imagem de pré-visualização do link (via microlink.io)  2) pesquisa pelo título (Openverse)
+  const NO_IMG = "-";
+  async function findImage(g) {
+    const link = safeUrl(g.link);
+    if (link) {
+      try {
+        const r = await fetch("https://api.microlink.io/?url=" + encodeURIComponent(link));
+        const j = await r.json();
+        const img = j?.data?.image?.url;
+        if (img && safeUrl(img)) return img;
+      } catch {}
+    }
+    const q = String(g.presente || "")
+      .replace(/\b(tamanho|n\.?º|nr\.?º?)\s*\S+/gi, " ")
+      .replace(/[|:()\[\]"“”]+/g, " ").replace(/\s+/g, " ").trim().split(" ").slice(0, 6).join(" ");
+    if (q.length > 2) {
+      try {
+        const r = await fetch("https://api.openverse.org/v1/images/?page_size=1&mature=false&q=" + encodeURIComponent(q));
+        const j = await r.json();
+        const hit = j?.results?.[0];
+        const img = hit?.thumbnail || hit?.url;
+        if (img && safeUrl(img)) return img;
+      } catch {}
+    }
+    return NO_IMG;
+  }
+  let filling = false;
+  async function fillMissingImages() {
+    if (filling || !hasImgCol) return;
+    filling = true;
+    try {
+      const todo = state.items.filter((g) => !g.imagem).slice(0, 15);
+      for (const g of todo) {
+        const imagem = await findImage(g);
+        g.imagem = imagem;
+        if (!DEMO) {
+          try { await rest("?id=eq." + encodeURIComponent(g.id), { method: "PATCH", body: JSON.stringify({ imagem }) }); }
+          catch (err) { if (/imagem/i.test(err.message)) { hasImgCol = false; break; } }
+        } else demoSave(state.items);
+        render();
+      }
+    } finally { filling = false; }
+  }
 
   function groupByPerson(items) {
     const map = new Map();
@@ -102,7 +170,7 @@
       `<button class="chip all" aria-pressed="${!state.person}" data-person="">Todos</button>` +
       people.map((p) => `
         <button class="chip" aria-pressed="${state.person === norm(p.name)}" data-person="${esc(norm(p.name))}">
-          <span class="avatar" style="background:${colorFor(p.name)}">${esc(initials(p.name))}</span>${esc(p.name)}
+          ${avatarHtml(p.name, "background:" + colorFor(p.name))}${esc(p.name)}
         </button>`).join("");
 
     const q = norm(state.filter);
@@ -127,7 +195,7 @@
       return `
       <article class="card" style="--accent:${c};animation-delay:${Math.min(i, 8) * 40}ms">
         <div class="card-head">
-          <span class="avatar">${esc(initials(p.name))}</span>
+          ${avatarHtml(p.name)}
           <div>
             <h3>${esc(p.name)}</h3>
             <small>${p.gifts.length ? p.gifts.length + " " + (p.gifts.length === 1 ? "sugestão" : "sugestões") : "sem sugestões"}</small>
@@ -140,7 +208,9 @@
             const url = safeUrl(g.link);
             return `
             <li class="gift">
-              <span class="gift-icon" aria-hidden="true">${iconFor(g.presente)}</span>
+              ${g.imagem && g.imagem !== NO_IMG && safeUrl(g.imagem)
+                ? `<${url ? `a href="${esc(url)}" target="_blank" rel="noopener noreferrer"` : "span"} class="gift-thumb" data-icon="${iconFor(g.presente)}"><img src="${esc(g.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer"></${url ? "a" : "span"}>`
+                : `<span class="gift-thumb is-icon" aria-hidden="true">${iconFor(g.presente)}</span>`}
               <div class="gift-body">
                 <div class="gift-name">${esc(g.presente)}</div>
                 ${(g.preco || url) ? `<div class="gift-meta">
@@ -170,6 +240,9 @@
     $("#formTitle").textContent = item.id ? "Editar sugestão" : "Nova sugestão";
     $("#formError").hidden = true;
     for (const k of ["pessoa", "presente", "preco", "link", "notas"]) form.elements[k].value = item[k] || "";
+    form.elements.imagem.value = item.imagem && item.imagem !== NO_IMG ? item.imagem : "";
+    form.dataset.origLink = item.link || "";
+    form.dataset.origImg = form.elements.imagem.value;
     if (presetName) form.elements.pessoa.value = presetName;
     dialog.showModal();
     (form.elements.pessoa.value ? form.elements.presente : form.elements.pessoa).focus();
@@ -183,6 +256,9 @@
     // reutiliza a grafia de um nome já existente (ex.: "ines" → "Inês")
     const existing = groupByPerson(state.items).find((p) => norm(p.name) === norm(data.pessoa));
     if (existing) data.pessoa = existing.name;
+    // se o link mudou e a imagem não foi alterada à mão, volta a procurar a imagem
+    if (state.editingId && data.link !== form.dataset.origLink && data.imagem === form.dataset.origImg) data.imagem = "";
+    if (data.imagem && !safeUrl(data.imagem)) data.imagem = "";
 
     const btn = $("#saveBtn");
     btn.disabled = true;
@@ -194,6 +270,7 @@
       dialog.close();
       render();
       toast(state.editingId ? "Sugestão atualizada ✨" : "Sugestão adicionada 🎁");
+      fillMissingImages();
     } catch (err) {
       $("#formError").textContent = "Não foi possível guardar: " + err.message;
       $("#formError").hidden = false;
@@ -285,8 +362,10 @@
   async function load() {
     try {
       state.items = await api.list();
+      if (!DEMO && state.items.length && !("imagem" in state.items[0])) hasImgCol = false;
       $("#status").textContent = "";
       render();
+      fillMissingImages();
     } catch (err) {
       $("#status").textContent = "Não foi possível carregar as sugestões. Tenta recarregar a página.";
       console.error(err);
@@ -294,6 +373,20 @@
   }
 
   if (cfg.TITLE) $("#title").textContent = cfg.TITLE;
+  if (cfg.COVER_IMAGE) {
+    const hero = document.querySelector(".hero");
+    hero.style.setProperty("--cover", `url("${cfg.COVER_IMAGE.replace(/"/g, "%22")}")`);
+    hero.classList.add("has-cover");
+  }
+  // imagens que não carregam: volta ao ícone / às iniciais
+  document.addEventListener("error", (e) => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement)) return;
+    const thumb = img.closest(".gift-thumb");
+    if (thumb) { thumb.classList.add("is-icon"); thumb.textContent = thumb.dataset.icon || "🎁"; return; }
+    const av = img.closest(".avatar");
+    if (av) { av.classList.remove("has-img"); img.remove(); }
+  }, true);
   $("#demoBanner").hidden = !DEMO;
   countdown();
   snow();

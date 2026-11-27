@@ -9,6 +9,14 @@ window.PRENDAS_CONFIG = {
   // Participantes — aparecem sempre, mesmo sem sugestões.
   PARTICIPANTS: ["Pedro", "Joana", "Sandro", "Catarina", "André", "Margarida", "Luan", "Flávia", "Elsa", "Jorge"],
 
+  // Fotos de perfil (caricaturas) — ficheiros na pasta img/avatars/. Quem não tiver, mostra as iniciais.
+  AVATARS: {
+    // "Luan": "img/avatars/luan.webp",
+  },
+
+  // Imagem de capa da família (fica por trás do título). Deixa "" para usar só o fundo verde.
+  COVER_IMAGE: "",
+
   // Data da troca de prendas (AAAA-MM-DD) para a contagem decrescente. Deixa "" para esconder.
   EVENT_DATE: "2026-12-24",
 

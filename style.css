@@ -229,3 +229,24 @@ dialog::backdrop { background: rgba(20, 30, 25, .55); backdrop-filter: blur(3px)
 }
 @keyframes fall { to { transform: translateY(520px) rotate(240deg); } }
 @media (prefers-reduced-motion: reduce) { .snow { display: none; } .card { animation: none; } }
+
+/* ---------- Imagens ---------- */
+.avatar { overflow: hidden; }
+.avatar.has-img { background: #f3ece3 !important; padding: 0; }
+.avatar.has-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.card-head .avatar { width: 56px; height: 56px; box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--accent, var(--red)); }
+
+.gift-thumb {
+  flex: none; width: 56px; height: 56px; border-radius: 12px; overflow: hidden;
+  background: #f6efe6; display: grid; place-items: center;
+  font-size: 1.5rem; text-decoration: none;
+}
+.gift-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gift-thumb.is-icon { background: #f6efe6; }
+
+.hero.has-cover {
+  background:
+    linear-gradient(180deg, rgba(15, 45, 32, .55) 0%, rgba(15, 45, 32, .82) 100%),
+    var(--cover) center / cover no-repeat,
+    #174734;
+}
